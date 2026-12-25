@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ballSymbol, oversText, runRate } from '../scoring.js';
 import { Flag, Icon, SHORT, Stadium, TopBar } from '../ui.jsx';
 import Feed from './Feed.jsx';
@@ -79,21 +80,45 @@ function Score({ model, shared }) {
 export default function MatchCentre({ tab, shared, error, chatProps, version }) {
   const { model, matchId } = shared;
   const s = model?.innings.at(-1);
-  const last = (model?.balls || []).slice(0, 6).reverse();
-  const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+  const over = s?.thisOver || [];
+  // Wides and no-balls are shown but don't use up one of the six balls.
+  const bowled = s ? s.legalBalls % 6 || (over.length ? 6 : 0) : 0;
+  const [shareStatus, setShareStatus] = useState('');
+  const [pipOpen, setPipOpen] = useState(tab !== 'chat');
+  const [pipMinimized, setPipMinimized] = useState(false);
+  const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => { });
+  const share = async () => {
+    const url = new URL(location.href);
+    url.hash = `#/match/${tab}`;
+    url.searchParams.set('match', matchId);
+    const data = { title: 'Krikbuzz Live', text: s ? `${s.battingTeam} ${s.runs}/${s.wickets} in the live match` : 'Follow this match live', url: url.href };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else {
+        await navigator.clipboard.writeText(url.href);
+        setShareStatus('Match link copied');
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') setShareStatus('Could not share the match');
+    }
+  };
   return (
     <>
       <TopBar title={matchId === 'demo' ? 'Krikbuzz Live' : 'Practice match'}>
         {matchId === 'demo' && <span className="live">LIVE</span>}
+        {tab !== 'chat' && <button type="button" className="icon pip-toggle" aria-label={pipOpen ? 'Close floating chat' : 'Open floating chat'} aria-pressed={pipOpen} onClick={() => { setPipOpen((open) => !open); setPipMinimized(false); }}><Icon name="chat" /></button>}
+        <button type="button" className="icon" aria-label="Share match" onClick={share}><Icon name="share" /></button>
         {document.fullscreenEnabled && <button type="button" className="icon" aria-label="Full screen" onClick={full}><Icon name="full" /></button>}
       </TopBar>
+      {shareStatus && <p className="share-status" role="status">{shareStatus}</p>}
       <Hero model={model} error={error} />
       <section className="panel">
         <h2>Current over{s?.overRuns.length ? ` ${s.overRuns.length}` : ''}</h2>
-        <ol className="over" aria-label={`Last ${last.length} deliveries: ${last.map(ballSymbol).join(', ')}`}>
-          {last.map((b) => <li key={b.seq} className={`${ballClass(ballSymbol(b))} fresh`}>{ballSymbol(b)}</li>)}
-          {Array.from({ length: 6 - last.length }, (_, i) => <li key={`e${i}`} className="ball empty" aria-hidden="true" />)}
+        <ol className="over" aria-label={`This over: ${over.join(', ') || 'not started'}`}>
+          {over.map((x, i) => <li key={`${s.overRuns.length}-${i}`} className={`${ballClass(x)} fresh`}>{x}</li>)}
+          {Array.from({ length: 6 - bowled }, (_, i) => <li key={`e${i}`} className="ball empty" aria-hidden="true" />)}
         </ol>
+        <p className="muted center">Runs this over: {s?.overRuns.at(-1) ?? 0}</p>
         <p className="muted center">Last 6 deliveries</p>
       </section>
       <nav className="tabs" aria-label="Match sections">
@@ -103,6 +128,22 @@ export default function MatchCentre({ tab, shared, error, chatProps, version }) 
       {tab === 'feed' && <section className="panel"><Feed model={model} /></section>}
       {tab === 'predict' && <Predict {...shared} version={version} embedded />}
       {tab === 'chat' && <section className="panel"><Chat {...chatProps} /></section>}
+      {tab !== 'chat' && pipOpen && (
+        <aside className={`match-pip${pipMinimized ? ' minimized' : ''}`} aria-label="Live match chat">
+          <header className="pip-header">
+            <div><span className="live-dot" /><b>Fan chat</b></div>
+            <div>
+              <button type="button" className="icon" aria-label={pipMinimized ? 'Expand chat' : 'Minimize chat'} onClick={() => setPipMinimized((value) => !value)}>{pipMinimized ? '+' : '−'}</button>
+              <button type="button" className="icon" aria-label="Close chat" onClick={() => setPipOpen(false)}>×</button>
+            </div>
+          </header>
+          {!pipMinimized && (
+            <div className="pip-body">
+              <Chat {...chatProps} />
+            </div>
+          )}
+        </aside>
+      )}
     </>
   );
 }

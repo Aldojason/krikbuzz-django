@@ -7,11 +7,14 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export default function Ask({ matchId, session, call, needLogin, answers, setAnswers }) {
   const [question, setQuestion] = useState('');
   const [listening, setListening] = useState(false);
+  const [busy, setBusy] = useState(false);
   const end = useRef(null);
   useEffect(() => { if (answers.length) end.current?.scrollIntoView({ block: 'nearest' }); }, [answers]);
 
   const ask = async (q, spoken = false) => {
     if (!session) return needLogin();
+    if (busy) return;
+    setBusy(true);
     const id = `${Date.now()}-${Math.random()}`;
     setAnswers((list) => [...list, { id, q, a: 'Checking the scorecard…' }].slice(-20));
     const finish = (a) => setAnswers((list) => list.map((x) => (x.id === id ? { ...x, a } : x)));
@@ -20,6 +23,7 @@ export default function Ask({ matchId, session, call, needLogin, answers, setAns
       finish(answer);
       if (spoken && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
     } catch (e) { finish(e.message); }
+    finally { setBusy(false); }
   };
 
   const listen = () => {
@@ -41,7 +45,7 @@ export default function Ask({ matchId, session, call, needLogin, answers, setAns
         <h2>Your cricket AI assistant</h2>
         <p className="muted">Answers come from this match's ball-by-ball record.</p>
       </div>
-      <div className="chips">{SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}</div>
+      <div className="chips">{SUGGESTIONS.map((s) => <button key={s} type="button" disabled={busy} onClick={() => ask(s)}>{s}</button>)}</div>
       <ul className="talk" aria-live="polite">
         {answers.map((x) => (
           <li key={x.id}>
@@ -53,10 +57,11 @@ export default function Ask({ matchId, session, call, needLogin, answers, setAns
       </ul>
       <form className="composer docked" onSubmit={(e) => { e.preventDefault(); if (!question.trim()) return; ask(question.trim()); if (session) setQuestion(''); }}>
         <label className="sr" htmlFor="ask-text">Your question</label>
-        <input id="ask-text" maxLength={300} autoComplete="off" placeholder="Ask a question…" value={question} onChange={(e) => setQuestion(e.target.value)} />
-        {Recognition && <button type="button" className="round ghost" aria-label="Ask by voice" disabled={listening} onClick={listen}><Icon name="mic" /></button>}
-        <button type="submit" className="round" aria-label="Ask"><Icon name="send" /></button>
+        <input id="ask-text" maxLength={300} autoComplete="off" placeholder={busy ? 'Waiting for the match AI…' : 'Ask a question…'} value={question} disabled={busy} onChange={(e) => setQuestion(e.target.value)} />
+        {Recognition && <button type="button" className="round ghost" aria-label="Ask by voice" disabled={listening || busy} onClick={listen}><Icon name="mic" /></button>}
+        <button type="submit" className="round" aria-label={busy ? 'Question in progress' : 'Ask'} disabled={busy}><Icon name="send" /></button>
       </form>
+      {busy && <p className="assistant-status" role="status">Checking stored match data…</p>}
     </>
   );
 }

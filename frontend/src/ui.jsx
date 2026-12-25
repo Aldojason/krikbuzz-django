@@ -11,6 +11,7 @@ const PATHS = {
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   send: 'M4 4l17 8-17 8 3-8zM7 12h8',
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  share: 'M12 3v12M8 7l4-4 4 4M5 12v8h14v-8',
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2',
   check: 'M5 12l5 5 9-10',
   out: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',

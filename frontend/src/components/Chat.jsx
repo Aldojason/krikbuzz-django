@@ -10,6 +10,7 @@ export default function Chat({ matchId, messages, addChat, session, call, needLo
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [sending, setSending] = useState(false);
   const list = useRef(null);
   const atBottom = useRef(true);
 
@@ -19,7 +20,8 @@ export default function Chat({ matchId, messages, addChat, session, call, needLo
   const send = async (event) => {
     event.preventDefault();
     if (!session) return needLogin();
-    if (!text.trim()) return;
+    if (!text.trim() || sending) return;
+    setSending(true);
     try {
       const { message } = await call(`/matches/${matchId}/chat`, { text: text.trim() });
       atBottom.current = true;
@@ -27,6 +29,7 @@ export default function Chat({ matchId, messages, addChat, session, call, needLo
       setText('');
       setError('');
     } catch (e) { setError(e.message); }
+    finally { setSending(false); }
   };
 
   return (
@@ -44,8 +47,9 @@ export default function Chat({ matchId, messages, addChat, session, call, needLo
       <p className="msg bad" role="status">{error}</p>
       <form className="composer" onSubmit={send}>
         <label className="sr" htmlFor="chat-text">Message</label>
-        <input id="chat-text" maxLength={280} autoComplete="off" placeholder="Type a message…" value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="round" aria-label="Send"><Icon name="send" /></button>
+        <input id="chat-text" maxLength={280} autoComplete="off" placeholder={sending ? 'Sending…' : 'Type a message…'} value={text} disabled={sending} onChange={(e) => setText(e.target.value)} />
+        <span className="char-count" aria-label={`${text.length} of 280 characters`}>{text.length > 240 ? `${text.length}/280` : ''}</span>
+        <button type="submit" className="round" aria-label={sending ? 'Sending message' : 'Send'} disabled={sending}><Icon name="send" /></button>
       </form>
     </div>
   );

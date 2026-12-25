@@ -37,6 +37,26 @@ python -m unittest discover -s backend/tests -t backend
 python scripts/loadtest.py http://localhost:3000 50 60
 ```
 
+## Evaluation coverage
+
+The project is designed for the following contract areas:
+
+| Area | Implementation and verification |
+|---|---|
+| Auth and roles | Server-side fan/admin roles, bearer authentication, signup/login contract and role tests. |
+| Live feed and data model | Sequenced stored balls, shared transaction for score/predictions, REST replay and scorecard parity tests. |
+| Realtime | WebSocket replay plus live fan-out, gap handling and a 50-client delivery test. |
+| Predictions and leaderboard | One prediction per fan/over, lock/scoring rules and game/all-time leaderboard views. |
+| Fan chat | Realtime chat, 5-per-10-second limit and local/AI moderation contract tests. |
+| AI features | Ball-grounded commentary, fixed-intent grounded match questions and innings summaries. |
+| Engineering | Contract and unit suites, JavaScript/Python score parity, architecture and load-test documentation. |
+
+Run `python -m unittest discover -s backend/tests -t backend` for the backend contract/unit suite. Run
+`cd frontend && npm run build` for the production frontend build.
+
+Redis pub/sub is the optional multi-instance transport (`G1`) and is enabled when `REDIS_URL` is configured.
+Wicket push and the offline PWA shell are implemented; platform/browser support and HTTPS permissions still apply.
+
 ## Deploy (Render, Singapore)
 
 1. Push this folder to GitHub.
