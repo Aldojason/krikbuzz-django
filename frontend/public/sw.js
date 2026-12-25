@@ -1,5 +1,5 @@
 // Offline shell. The scorecard itself is restored by the app from the copy it keeps on the device.
-const CACHE = 'kb-react-v1';
+const CACHE = 'kb-react-v2';
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const cache = await caches.open(CACHE);

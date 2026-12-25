@@ -169,7 +169,16 @@ def my_predictions(request, match):
 @api_view(["GET"])
 @with_match
 def leaderboard(request, match):
+    if request.query_params.get("scope") == "game":
+        return Response({"leaderboard": services.leaderboard(match.id, game=match.state["game"])})
     return Response({"leaderboard": runtime.get().board(match.id)})
+
+
+@api_view(["GET"])
+@permission_classes([IsFan])
+@with_match
+def my_stats(request, match):
+    return Response(services.user_stats(match.id, request.user.id))
 
 
 @api_view(["GET", "POST"])

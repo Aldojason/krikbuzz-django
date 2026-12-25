@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { oversText } from '../scoring.js';
 
 const howOut = (o) => (!o ? 'not out' : o.type === 'bowled' ? `b ${o.bowler}` : o.type === 'caught' ? `c ${o.fielder} b ${o.bowler}`
@@ -19,28 +18,11 @@ function Table({ label, heads, rows }) {
   );
 }
 
-export default function Scorecard({ matchId, model, session, call, needLogin }) {
-  const [message, setMessage] = useState({ text: '' });
-
-  const alerts = async () => {
-    if (!session) return needLogin();
-    try {
-      if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser settings.');
-      const { publicKey } = await call('/push/key');
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-      await call(`/matches/${matchId}/push`, { subscription });
-      setMessage({ text: 'Wicket alerts are on for this match.' });
-    } catch (e) { setMessage({ text: e.message, bad: true }); }
-  };
-
+export default function Scorecard({ model }) {
   const innings = [...(model?.innings || [])].reverse();
   return (
     <>
-      <h2 className="sr">Scorecard</h2>
-      {'PushManager' in window && <button type="button" id="alerts" onClick={alerts}>Turn on wicket alerts</button>}
-      <p className={`msg${message.bad ? ' bad' : ''}`} role="status">{message.text}</p>
-      {!innings.length && <p className="placeholder">No balls bowled yet.</p>}
+      {!innings.length && <p className="muted">No balls bowled yet.</p>}
       {innings.map((s) => (
         <div key={s.innings}>
           <h3>{s.battingTeam} {s.runs}/{s.wickets} ({oversText(s.legalBalls)})</h3>

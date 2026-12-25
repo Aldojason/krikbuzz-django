@@ -1,7 +1,7 @@
 # Krikbuzz Live (React + Django)
 
 A real-time cricket match centre: live scoreboard, ball-by-ball feed, over predictions with a leaderboard,
-moderated fan chat and "Ask the match". The `demo` match plays itself forever. Teams and players are fictional.
+moderated fan chat and "Ask the match". The `demo` match, India vs Australia, is a simulation that plays itself forever. All players are fictional.
 
 React (Vite) on the front; Django, Django REST Framework and Django Channels on Uvicorn behind it.
 

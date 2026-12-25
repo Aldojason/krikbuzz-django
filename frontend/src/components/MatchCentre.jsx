@@ -1,0 +1,108 @@
+import { ballSymbol, oversText, runRate } from '../scoring.js';
+import { Flag, Icon, SHORT, Stadium, TopBar } from '../ui.jsx';
+import Feed from './Feed.jsx';
+import Predict from './Predict.jsx';
+import Chat from './Chat.jsx';
+import Scorecard from './Scorecard.jsx';
+
+export const ballClass = (s) => (s === 'W' ? 'ball wkt' : s === '4' || s === '6' ? 'ball big' : 'ball');
+const TABS = [['score', 'Score'], ['feed', 'Feed'], ['predict', 'Predict'], ['chat', 'Chat']];
+
+function Side({ team, innings, batting, target }) {
+  return (
+    <div className="side">
+      <Flag team={team} />
+      <b>{SHORT[team] || team}</b>
+      <span className="big-score" id={batting ? 'runs' : undefined}>{innings ? `${innings.runs}/${innings.wickets}` : 'Yet to bat'}</span>
+      <small>{innings ? `${oversText(innings.legalBalls)} overs` : target ? `Target: ${target}` : ''}</small>
+    </div>
+  );
+}
+
+function Hero({ model, error }) {
+  const s = model?.innings.at(-1);
+  if (!s) return <section className="match-hero"><Stadium /><p className="hero-wait" role="status">{error || 'Loading the scoreboard…'}</p></section>;
+  const inningsOf = (team) => model.innings.find((i) => i.battingTeam === team);
+  const rate = runRate(s.runs, s.legalBalls);
+  const projected = s.legalBalls ? Math.round(s.runs + (rate * (s.overs * 6 - s.legalBalls)) / 6) : null;
+  const note = model.result || (s.target ? `Need ${Math.max(0, s.target - s.runs)} from ${s.overs * 6 - s.legalBalls} balls` : null);
+  return (
+    <section className="match-hero" aria-label="Scoreboard">
+      <Stadium />
+      <p className="kicker">{s.overs === 20 ? 'T20' : `${s.overs} overs`} simulation · innings {s.innings}</p>
+      <div className="versus">
+        {['India', 'Australia'].map((team, i) => (
+          <div key={team} style={{ order: i * 2 }}>
+            <Side team={team} innings={inningsOf(team)} batting={team === s.battingTeam} target={s.innings === 1 && team === s.bowlingTeam ? null : s.target} />
+          </div>
+        ))}
+        <strong style={{ order: 1 }}>VS</strong>
+      </div>
+      <p className="rates">CRR: <b>{rate.toFixed(2)}</b>{!s.complete && !s.target && projected !== null && <> <i>|</i> Projected: <b>{projected}</b></>}</p>
+      {note && <p className="note">{note}</p>}
+    </section>
+  );
+}
+
+function Score({ model, shared }) {
+  const s = model?.innings.at(-1);
+  const recent = (model?.balls || []).slice(0, 4);
+  return (
+    <>
+      <section className="panel">
+        <header><h2>Live commentary</h2><span className="dot">Live</span></header>
+        <ul className="lines">
+          {recent.map((b) => <li key={b.seq}><b>{b.label}</b><span>{b.commentary || `${b.bowler} to ${b.striker}`}</span></li>)}
+          {!recent.length && <li>Waiting for the first ball.</li>}
+        </ul>
+      </section>
+      {s && (
+        <section className="panel">
+          <h2>At the crease</h2>
+          <table className="card">
+            <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead>
+            <tbody>
+              {[s.striker, s.nonStriker].filter(Boolean).map((name, i) => {
+                const b = s.batters[name] || { runs: 0, balls: 0, fours: 0, sixes: 0 };
+                return <tr key={name}><td>{name}{i === 0 && !s.complete ? ' *' : ''}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>;
+              })}
+            </tbody>
+          </table>
+          {s.bowlers[s.bowler] && <p className="muted">Bowling: {s.bowler} {s.bowlers[s.bowler].wickets}/{s.bowlers[s.bowler].runs} ({oversText(s.bowlers[s.bowler].balls)})</p>}
+        </section>
+      )}
+      <details className="panel"><summary>Full scorecard</summary><Scorecard {...shared} /></details>
+    </>
+  );
+}
+
+export default function MatchCentre({ tab, shared, error, chatProps, version }) {
+  const { model, matchId } = shared;
+  const s = model?.innings.at(-1);
+  const last = (model?.balls || []).slice(0, 6).reverse();
+  const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+  return (
+    <>
+      <TopBar title={matchId === 'demo' ? 'Krikbuzz Live' : 'Practice match'}>
+        {matchId === 'demo' && <span className="live">LIVE</span>}
+        {document.fullscreenEnabled && <button type="button" className="icon" aria-label="Full screen" onClick={full}><Icon name="full" /></button>}
+      </TopBar>
+      <Hero model={model} error={error} />
+      <section className="panel">
+        <h2>Current over{s?.overRuns.length ? ` ${s.overRuns.length}` : ''}</h2>
+        <ol className="over" aria-label={`Last ${last.length} deliveries: ${last.map(ballSymbol).join(', ')}`}>
+          {last.map((b) => <li key={b.seq} className={`${ballClass(ballSymbol(b))} fresh`}>{ballSymbol(b)}</li>)}
+          {Array.from({ length: 6 - last.length }, (_, i) => <li key={`e${i}`} className="ball empty" aria-hidden="true" />)}
+        </ol>
+        <p className="muted center">Last 6 deliveries</p>
+      </section>
+      <nav className="tabs" aria-label="Match sections">
+        {TABS.map(([id, label]) => <a key={id} href={`#/match/${id}`} aria-current={tab === id ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      {tab === 'score' && <Score model={model} shared={shared} />}
+      {tab === 'feed' && <section className="panel"><Feed model={model} /></section>}
+      {tab === 'predict' && <Predict {...shared} version={version} embedded />}
+      {tab === 'chat' && <section className="panel"><Chat {...chatProps} /></section>}
+    </>
+  );
+}

@@ -72,7 +72,7 @@ ADMIN_EMAIL = (env("ADMIN_EMAIL") or "admin@krikbuzz.local").lower()
 ADMIN_PASSWORD = env("ADMIN_PASSWORD") or "admin12345"  # development only
 REDIS_URL = env("REDIS_URL", "")
 TICK_SECONDS = min(float(env("TICK_MS", "2000")), 2800) / 1000
-DEMO_OVERS = int(env("DEMO_OVERS", "10"))
+DEMO_OVERS = int(env("DEMO_OVERS", "20"))
 KEEP_GAMES = int(env("KEEP_GAMES", "100"))
 AUTO_SIMULATE = env("AUTO_SIMULATE", "true") != "false"
 VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:admin@krikbuzz.local")

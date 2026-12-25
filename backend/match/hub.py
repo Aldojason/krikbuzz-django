@@ -125,6 +125,9 @@ class Hub:
         for channel in self.channels.values():
             if channel.clients:
                 channel.inbox.put_nowait(None)
+        if not self.runtime.redis_async:  # one process knows every viewer; with several, the number would be partial
+            for channel in self.channels.values():
+                self._fan_out(channel, {"type": "viewers"}, json.dumps({"type": "viewers", "count": len(channel.clients)}))
         if self.runtime.redis_async and self.count():
             await self.runtime.redis_async.set("kb:viewers", "1", ex=30)
 

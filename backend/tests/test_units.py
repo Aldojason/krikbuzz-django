@@ -87,8 +87,8 @@ class NoLlm:
         return self.reply
 
 
-BASE = {"game": 1, "innings": 1, "battingTeam": "Chennai Chargers", "bowlingTeam": "Mumbai Mariners", "target": None,
-        "oversLimit": 10, "nonStriker": "Karthik Selvan", "bowler": "Kunal Shah", "extraType": None, "extraRuns": 0,
+BASE = {"game": 1, "innings": 1, "battingTeam": "India", "bowlingTeam": "Australia", "target": None,
+        "oversLimit": 10, "nonStriker": "Karthik Selvan", "bowler": "Riley Nash", "extraType": None, "extraRuns": 0,
         "wicket": None, "newBatter": None}
 
 
@@ -98,8 +98,8 @@ def b(over, striker, runs, **extra):
 
 BALLS = [b(1, "Arjun Raman", 4), b(1, "Arjun Raman", 6), b(1, "Arjun Raman", 0), b(1, "Arjun Raman", 1),
          b(1, "Karthik Selvan", 0, nonStriker="Arjun Raman"), b(1, "Karthik Selvan", 1, nonStriker="Arjun Raman"),
-         b(2, "Arjun Raman", 0, bowler="Zaid Ansari", newBatter="Vivek Iyer",
-           wicket={"type": "caught", "batter": "Arjun Raman", "fielder": "Yash Mehta"})]
+         b(2, "Arjun Raman", 0, bowler="Flynn Gallagher", newBatter="Vivek Iyer",
+           wicket={"type": "caught", "batter": "Arjun Raman", "fielder": "Cooper Hayes"})]
 
 
 class Ai(unittest.TestCase):
@@ -110,9 +110,9 @@ class Ai(unittest.TestCase):
         for question, expected in [
             ("Who is the top scorer?", "Arjun Raman (11 off 5 balls)"), ("What's the score?", "12/1 after 1.1 overs"),
             ("How many runs came in over 1?", "brought 12 runs"), ("What was the score after 1 over?", "had 12 runs after 1 over"),
-            ("Who has hit the most sixes?", "Arjun Raman: 1 six"), ("Who has taken the most wickets?", "Zaid Ansari"),
-            ("How was Arjun out?", "caught (Yash Mehta), bowled by Zaid Ansari, for 11"),
-            ("How many wickets have Mumbai taken?", "taken 1 wicket")]:
+            ("Who has hit the most sixes?", "Arjun Raman: 1 six"), ("Who has taken the most wickets?", "Flynn Gallagher"),
+            ("How was Arjun out?", "caught (Cooper Hayes), bowled by Flynn Gallagher, for 11"),
+            ("How many wickets have Australia taken?", "taken 1 wicket")]:
             self.assertIn(expected, self.answer(question), question)
 
     def test_refuses_what_the_data_cannot_answer(self):
@@ -130,9 +130,9 @@ class Ai(unittest.TestCase):
 
     def test_invented_commentary_is_rejected(self):
         one = {**b(1, "Arjun Raman", 4), "label": "0.1", "score": {"runs": 4, "wickets": 0}}
-        self.assertTrue(is_grounded("Raman creams Shah through cover for four!", one))
+        self.assertTrue(is_grounded("Raman creams Nash through cover for four!", one))
         for line in ["Raman brings up his fifty with a four!", "That is 37 for Raman now.", "SIX! Raman goes big.",
-                     "OUT! Shah gets him.", "Iyer watches it race away."]:
+                     "OUT! Nash gets him.", "Hayes watches it race away."]:
             self.assertFalse(is_grounded(line, one), line)
         self.assertTrue(is_grounded(template_line(one), one))
 

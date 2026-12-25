@@ -8,14 +8,20 @@ from django.db.models import Count, Q, Sum
 from .models import Ball, Match, Prediction
 from .scoring import apply_ball, prediction_points, summary_line
 from .simulator import advance, game_complete, new_game, next_ball
+from .teams import TEAMS
 
-MATCHES = [("demo", "Chennai Chargers vs Mumbai Mariners (live demo)", True),
+MATCHES = [("demo", "India vs Australia (simulated)", True),
            ("nets", "Practice match (admin driven)", False)]
 
 
 def seed_matches(overs):
+    known = {t["name"] for t in TEAMS}
     for match_id, title, auto in MATCHES:
-        Match.objects.get_or_create(id=match_id, defaults={"title": title, "auto": auto, "state": new_game(1, overs)})
+        match, _ = Match.objects.get_or_create(id=match_id, defaults={"title": title, "auto": auto, "state": new_game(1, overs)})
+        match.title = title
+        if match.state["innings"]["battingTeam"] not in known:  # saved by an older version with other teams
+            match.state, match.cur_innings, match.cur_over = new_game(match.state["game"] + 1, overs), 1, 0
+        match.save(update_fields=["title", "state", "cur_innings", "cur_over"])
 
 
 def balls_since(match_id, since, limit=None):
@@ -87,9 +93,25 @@ def lock_match_shared(match_id):
     return list(Match.objects.raw("SELECT * FROM match_match WHERE id = %s FOR SHARE", [match_id]))[0]
 
 
-def leaderboard(match_id, limit=50):
-    rows = (Prediction.objects.filter(match_id=match_id).values("user_id", "user__name")
+def _ranking(match_id, game=None):
+    picks = Prediction.objects.filter(match_id=match_id)
+    if game is not None:
+        picks = picks.filter(game=game)
+    return (picks.values("user_id", "user__name")
             .annotate(total=Sum("points", default=0), exact=Count("id", filter=Q(points=10)), predictions=Count("id"))
-            .order_by("-total", "-exact", "user_id")[:limit])
+            .order_by("-total", "-exact", "user_id"))
+
+
+def user_stats(match_id, user_id):
+    mine = _ranking(match_id).filter(user_id=user_id).first()
+    if not mine:
+        return {"points": 0, "rank": None, "predictions": 0}
+    ahead = _ranking(match_id).filter(Q(total__gt=mine["total"]) | Q(total=mine["total"], exact__gt=mine["exact"])
+                                      | Q(total=mine["total"], exact=mine["exact"], user_id__lt=user_id)).count()
+    return {"points": mine["total"], "rank": ahead + 1, "predictions": mine["predictions"]}
+
+
+def leaderboard(match_id, limit=50, game=None):
+    rows = _ranking(match_id, game)[:limit]
     return [{"rank": i + 1, "userId": r["user_id"], "name": r["user__name"], "points": r["total"],
              "exact": r["exact"], "predictions": r["predictions"]} for i, r in enumerate(rows)]

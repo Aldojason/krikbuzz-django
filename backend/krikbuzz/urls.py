@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/matches/<str:match_id>/predictions", views.predict),
     path("api/matches/<str:match_id>/predictions/me", views.my_predictions),
     path("api/matches/<str:match_id>/leaderboard", views.leaderboard),
+    path("api/matches/<str:match_id>/me", views.my_stats),
     path("api/matches/<str:match_id>/chat", views.chat),
     path("api/matches/<str:match_id>/ask", views.ask),
     path("api/matches/<str:match_id>/simulate", views.simulate),

@@ -1,12 +1,12 @@
 import { ballSymbol } from '../scoring.js';
-import { ballClass } from './Scoreboard.jsx';
+import { ballClass } from './MatchCentre.jsx';
 
 export default function Feed({ model }) {
   const summary = model?.summaries[0];
   const balls = model?.balls || [];
   return (
     <>
-      <h2 className="sr">Ball by ball</h2>
+      <h2>Ball by ball</h2>
       {summary && (
         <article className="summary">
           <h3>{summary.team}: innings {summary.innings} summary</h3>
@@ -23,7 +23,7 @@ export default function Feed({ model }) {
           </li>
         ))}
       </ol>
-      {!balls.length && <p className="placeholder">Waiting for the first ball.</p>}
+      {!balls.length && <p className="muted">Waiting for the first ball.</p>}
     </>
   );
 }

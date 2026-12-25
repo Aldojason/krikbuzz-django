@@ -29,6 +29,7 @@ export function useMatch(matchId) {
   const [boardVersion, setBoardVersion] = useState(0);
   const [announce, setAnnounce] = useState('');
   const [error, setError] = useState('');
+  const [viewers, setViewers] = useState(null);
   const live = useRef(null); // the newest model, readable from socket callbacks
   const addChat = useCallback((messages) => setChat((list) => withChat(list, messages)), []);
 
@@ -39,6 +40,10 @@ export function useMatch(matchId) {
     let timer = null;
     let saveTimer = null;
     const key = `kb-match-${matchId}`;
+    live.current = null;
+    setModel(null);
+    setChat([]);
+    setViewers(null);
     const commit = (next) => {
       live.current = next;
       setModel(next);
@@ -47,7 +52,9 @@ export function useMatch(matchId) {
 
     function onMessage(msg) {
       const current = live.current;
-      if (msg.type === 'ball') {
+      if (msg.type === 'viewers') {
+        setViewers(msg.count);
+      } else if (msg.type === 'ball') {
         const next = apply(current, msg);
         if (!next) return;
         commit(next);
@@ -129,7 +136,7 @@ export function useMatch(matchId) {
     };
   }, [matchId, addChat]);
 
-  return { model, conn, chat, addChat, boardVersion, announce, error };
+  return { model, conn, chat, addChat, boardVersion, announce, error, viewers };
 }
 
 export function predictionWindow(model) {

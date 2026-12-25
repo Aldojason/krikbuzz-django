@@ -1,18 +1,19 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Icon, Robot, TopBar } from '../ui.jsx';
 
-const SUGGESTIONS = ['Who is the top scorer?', 'What is the score?', 'How many runs came in the last over?', 'Who has taken the most wickets?'];
+const SUGGESTIONS = ['Who is the top scorer?', "What's the run rate?", 'How many runs came in the last over?', 'Who has taken the most wickets?'];
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-export default function Ask({ matchId, session, call, needLogin }) {
+export default function Ask({ matchId, session, call, needLogin, answers, setAnswers }) {
   const [question, setQuestion] = useState('');
-  const [answers, setAnswers] = useState([]);
   const [listening, setListening] = useState(false);
-  const nextId = useRef(0);
+  const end = useRef(null);
+  useEffect(() => { if (answers.length) end.current?.scrollIntoView({ block: 'nearest' }); }, [answers]);
 
   const ask = async (q, spoken = false) => {
     if (!session) return needLogin();
-    const id = nextId.current++;
-    setAnswers((list) => [{ id, q, a: 'Checking the scorecard…' }, ...list].slice(0, 20));
+    const id = `${Date.now()}-${Math.random()}`;
+    setAnswers((list) => [...list, { id, q, a: 'Checking the scorecard…' }].slice(-20));
     const finish = (a) => setAnswers((list) => list.map((x) => (x.id === id ? { ...x, a } : x)));
     try {
       const { answer } = await call(`/matches/${matchId}/ask`, { question: q });
@@ -26,7 +27,7 @@ export default function Ask({ matchId, session, call, needLogin }) {
     const rec = new Recognition();
     rec.lang = 'en-IN';
     rec.onresult = (e) => ask(e.results[0][0].transcript, true);
-    rec.onerror = () => setAnswers((list) => [{ id: nextId.current++, q: 'Voice', a: "Couldn't hear that. Check microphone permission or type the question." }, ...list]);
+    rec.onerror = () => setAnswers((list) => [...list, { id: `${Date.now()}`, q: 'Voice', a: "Couldn't hear that. Check microphone permission or type the question." }]);
     rec.onend = () => setListening(false);
     setListening(true);
     rec.start();
@@ -34,18 +35,28 @@ export default function Ask({ matchId, session, call, needLogin }) {
 
   return (
     <>
-      <h2>Ask the match</h2>
-      <p className="muted">Answers come from this game's ball-by-ball record.</p>
+      <TopBar title="Ask the Match" />
+      <div className="assistant">
+        <Robot />
+        <h2>Your cricket AI assistant</h2>
+        <p className="muted">Answers come from this match's ball-by-ball record.</p>
+      </div>
       <div className="chips">{SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}</div>
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); if (!question.trim()) return; ask(question.trim()); if (session) setQuestion(''); }}>
-        <label className="sr" htmlFor="ask-text">Your question</label>
-        <input id="ask-text" maxLength={300} autoComplete="off" placeholder="How many sixes so far?" value={question} onChange={(e) => setQuestion(e.target.value)} />
-        {Recognition && <button type="button" aria-label="Ask by voice" disabled={listening} onClick={listen}>🎤</button>}
-        <button type="submit">Ask</button>
-      </form>
-      <ul className="answers" aria-live="polite">
-        {answers.map((x) => <li key={x.id}><p className="q">{x.q}</p><p>{x.a}</p></li>)}
+      <ul className="talk" aria-live="polite">
+        {answers.map((x) => (
+          <li key={x.id}>
+            <p className="q">{x.q}</p>
+            <div className="a"><span className="gold" aria-hidden="true">★</span><p>{x.a}</p></div>
+          </li>
+        ))}
+        <li ref={end} />
       </ul>
+      <form className="composer docked" onSubmit={(e) => { e.preventDefault(); if (!question.trim()) return; ask(question.trim()); if (session) setQuestion(''); }}>
+        <label className="sr" htmlFor="ask-text">Your question</label>
+        <input id="ask-text" maxLength={300} autoComplete="off" placeholder="Ask a question…" value={question} onChange={(e) => setQuestion(e.target.value)} />
+        {Recognition && <button type="button" className="round ghost" aria-label="Ask by voice" disabled={listening} onClick={listen}><Icon name="mic" /></button>}
+        <button type="submit" className="round" aria-label="Ask"><Icon name="send" /></button>
+      </form>
     </>
   );
 }

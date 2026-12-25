@@ -191,6 +191,11 @@ class Contract(unittest.TestCase):
         runs = sum(x["runsBat"] + x["extraRuns"] for x in balls if x["over"] == 2)
         row = next(r for r in self.http.get("/api/matches/nets/leaderboard").json()["leaderboard"] if r["userId"] == viewer["user"]["id"])
         self.assertEqual(row["points"], 10 if 6 <= runs <= 10 else 3)
+        mine = self.http.get("/api/matches/nets/me", headers={"authorization": f"Bearer {viewer['token']}"}).json()
+        self.assertEqual((mine["points"], mine["predictions"]), (row["points"], 1))
+        this_game = self.http.get("/api/matches/nets/leaderboard?scope=game").json()["leaderboard"]
+        self.assertTrue(any(r["userId"] == viewer["user"]["id"] for r in this_game))
+        self.assertEqual(self.http.get("/api/matches/nets/me").status_code, 401)
 
     def test_chat(self):
         token = self.fan("Chatter")["token"]
