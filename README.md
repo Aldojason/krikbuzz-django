@@ -1,87 +1,139 @@
-# Krikbuzz Live (React + Django)
+# Krikbuzz Live
 
-A real-time cricket match centre: live scoreboard, ball-by-ball feed, over predictions with a leaderboard,
-moderated fan chat and "Ask the match". The `demo` match, India vs Australia, is a simulation that plays itself forever. All players are fictional.
+A real-time cricket match centre that a fan can keep open through a match: live scoreboard, ball-by-ball feed,
+over predictions, leaderboard, fan chat and "Ask the match".
 
-React (Vite) on the front; Django, Django REST Framework and Django Channels on Uvicorn behind it.
+**Live app:** https://krikbuzz-django.onrender.com (free hosting: the first visit after a quiet spell is slow)
 
-## Run it
+The `demo` match, India vs Australia, is a **simulation** that loops forever. All players are fictional.
 
-Needs Python 3.10 or later. The React app is already built in `frontend/dist` in the zip.
+## Tech stack
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate        # Windows.  macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
-python run.py                 # http://localhost:3000
+| Layer | Used |
+|---|---|
+| Web client (mobile-first) | React 19 with Vite, installable PWA |
+| API | Django 5.2, Django REST Framework |
+| Real-time | Django Channels (WebSockets) on Uvicorn |
+| Storage | PostgreSQL (SQLite for local runs) |
+| Scale-out | Redis pub/sub |
+| AI | Groq (`openai/gpt-oss-20b`); Gemini or OpenRouter also supported |
+| Deployment | Docker on Render; Docker Compose with Nginx |
+
+## Architecture
+
+```
+React ──HTTP──▶ Django REST API ──▶ Postgres (users, balls, predictions, chat)
+  ▲                   │ one transaction per ball
+  └──WebSocket── Channels consumers + hub ◀── Redis pub/sub (or in-process) ◀── publish
+                      ball simulator (one instance holds a lease)
+                      commentary, summary, push: after publishing, never awaited
 ```
 
-`run.py` reads `.env` (see `.env.example`) and creates the database. Locally the admin is
-`admin@krikbuzz.local` / `admin12345`.
+More detail is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Change the React app
+## Requirements coverage
 
-Needs Node 22 or later. Also needed once after a fresh `git clone`, because the build is not committed.
+| | Requirement | How it works |
+|---|---|---|
+| M1 | Auth and roles | Email signup and login, hashed passwords, Bearer JWT. Roles `fan` and `admin` are read from the database on every request; signup cannot choose a role |
+| M2 | Live feed | Every delivery is stored with an increasing `seq`. Runs, wickets, overs (legal balls only) and run rate |
+| M3 | Realtime | WebSocket fan-out; reconnect with `since=<seq>` replays missed balls in order before live ones |
+| M4 | Predictions | Buckets `0-5`, `6-10`, `11+`. Locked when the over starts, one per fan per over, 10 or 3 points, live leaderboard |
+| M5 | Fan chat | Realtime, 5 messages per 10 s (429), word filter plus AI moderation (422) |
+| M6 | AI | One commentary line per ball; grounded "Ask the match" (see below) |
+| M7 | Quality | Responsive UI, loading, empty and error states, labelled controls, screen-reader announcements |
+| G1 | Two instances | Redis pub/sub; checked with two server processes sharing Postgres and Redis |
+| G2 | Innings summary | Short summary with 3 highlights when an innings ends |
+| Bonus | Extras | Wicket push alerts, offline scorecard, voice "Ask the match" |
 
-```bash
+The ball simulator bowls every 2 seconds (never slower than 2.8), 20 overs a side.
+
+Commentary comes from the AI while someone is watching and the provider's quota allows. Otherwise a built-in
+template line is used, so no ball is left without commentary.
+
+## Run locally
+
+Needs Python 3.10+ and Node 22+.
+
+```powershell
 cd frontend
 npm ci
-npm run build                 # then restart run.py
-npm run dev                   # or: live reload on :5173, with run.py running in another terminal
+npm run build
+cd ..
+python -m venv .venv
+.venv\Scripts\python -m pip install -r backend\requirements.txt
+.venv\Scripts\python run.py
 ```
 
-## Test
+On macOS or Linux use `.venv/bin/python`. Open http://localhost:3000.
 
-```bash
-python -m unittest discover -s backend/tests -t backend
-python scripts/loadtest.py http://localhost:3000 50 60
-```
+For AI features, copy `.env.example` to `.env` and set `LLM_API_KEY`. Without it the app still runs, with
+template commentary and rule-based answers.
 
-## Evaluation coverage
+Local admin: `admin@krikbuzz.local` / `admin12345`. Production requires its own `ADMIN_PASSWORD` and `SECRET_KEY`.
 
-The project is designed for the following contract areas:
+Two instances behind Nginx: set `SECRET_KEY` and `ADMIN_PASSWORD`, run `docker compose up --build`, open port 8080.
 
-| Area | Implementation and verification |
-|---|---|
-| Auth and roles | Server-side fan/admin roles, bearer authentication, signup/login contract and role tests. |
-| Live feed and data model | Sequenced stored balls, shared transaction for score/predictions, REST replay and scorecard parity tests. |
-| Realtime | WebSocket replay plus live fan-out, gap handling and a 50-client delivery test. |
-| Predictions and leaderboard | One prediction per fan/over, lock/scoring rules and game/all-time leaderboard views. |
-| Fan chat | Realtime chat, 5-per-10-second limit and local/AI moderation contract tests. |
-| AI features | Ball-grounded commentary, fixed-intent grounded match questions and innings summaries. |
-| Engineering | Contract and unit suites, JavaScript/Python score parity, architecture and load-test documentation. |
+## Deploy
 
-Run `python -m unittest discover -s backend/tests -t backend` for the backend contract/unit suite. Run
-`cd frontend && npm run build` for the production frontend build.
+Push to GitHub, then in Render choose **New → Blueprint** and pick the repository. Enter `ADMIN_EMAIL`,
+`ADMIN_PASSWORD` and `LLM_API_KEY`. The free web service sleeps when idle and the free database expires after 30 days.
 
-Redis pub/sub is the optional multi-instance transport (`G1`) and is enabled when `REDIS_URL` is configured.
-Wicket push and the offline PWA shell are implemented; platform/browser support and HTTPS permissions still apply.
+## API contract
 
-## Deploy (Render, Singapore)
-
-1. Push this folder to GitHub.
-2. In Render: New → Blueprint → pick the repository (`render.yaml`).
-3. Enter `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `LLM_API_KEY`.
-4. Point an uptime monitor at `/api/health` every 10 minutes; the free service sleeps when idle.
-5. Run the load test against the live address.
-
-The free Render database expires after 30 days. Two instances with Redis: set `SECRET_KEY` and
-`ADMIN_PASSWORD`, run `docker compose up --build`, and open port 8080.
-
-## API
-
-| Method and path | Auth | Notes |
+| Method and path | Auth | Result |
 |---|---|---|
 | `GET /api/health` | | `{"status":"ok"}` |
-| `POST /api/auth/signup`, `/login` | | returns `{token, user}` |
-| `GET /api/matches`, `/api/matches/:id` | | list; snapshot with scorecard and recent balls |
-| `GET /api/matches/:id/balls?since=` | | every retained ball after `seq` |
-| `POST /api/matches/:id/predictions` | fan | `{innings, over, bucket}`; 409 if locked or repeated |
-| `GET /api/matches/:id/leaderboard` | | |
-| `GET`/`POST /api/matches/:id/chat` | post: fan | 422 abusive, 429 over 5 per 10 s |
-| `POST /api/matches/:id/ask` | fan | `{question}` → `{answer}` |
-| `POST /api/matches/:id/simulate` | **admin** | `{balls: 1..36}` |
-| `WS /ws?matchId=&since=` | | `hello`, `ball`, `synced`, `commentary`, `chat`, `leaderboard`, `summary` |
+| `POST /api/auth/signup` `{email,password,name}` | | `{token,user}` |
+| `POST /api/auth/login` `{email,password}` | | `{token,user}` |
+| `GET /api/matches` | | match list |
+| `GET /api/matches/:id/balls?since=<seq>` | | `{balls:[...]}` after `seq` |
+| `WS /ws?matchId=<id>&since=<seq>` | | `ball` messages with increasing `seq` |
+| `POST /api/matches/:id/predictions` `{innings,over,bucket}` | fan | 201; 409 if locked or repeated |
+| `GET /api/matches/:id/leaderboard` | | ranked fans (`?scope=game` for this match) |
+| `POST /api/matches/:id/chat` `{text}` | fan | 201; 422 abusive; 429 too fast |
+| `POST /api/matches/:id/ask` `{question}` | fan | `{answer}` |
+| `POST /api/matches/:id/simulate` `{balls}` | **admin** | bowls 1 to 36 balls |
 
-Wicket alerts need HTTPS. Voice questions need a browser with speech recognition.
-Fonts: Barlow (SIL Open Font License). Design notes are in [ARCHITECTURE.md](ARCHITECTURE.md).
+Matches: `demo` (always live) and `nets` (moves only on `simulate`). The balls of the last 100 games are kept.
+
+## Tests
+
+```powershell
+.venv\Scripts\python -m unittest discover -s backend/tests -t backend
+.venv\Scripts\python scripts\loadtest.py http://localhost:3000 50 60
+```
+
+22 unit and contract tests cover scoring, auth and roles, replay, 50-client delivery, prediction locking,
+chat limits, moderation and grounding. The same scoring rules in Python and JavaScript are compared when Node is present.
+
+Load test results on one development machine (not over the internet):
+
+| Clients | Worst delivery delay | Missed or reordered balls |
+|---|---|---|
+| 50, two instances | 13 ms | 0 |
+| 500, one instance | 40 ms | 0 |
+| 2,000, one instance | 212 ms | 0 |
+
+## Walkthrough answers
+
+**How does a reconnecting fan get missed balls?** The client sends the last `seq` it applied. The server starts
+buffering live messages, reads everything after that `seq` from the database, sends it in order, then releases
+the buffer, skipping duplicates.
+
+**How is the AI stopped from inventing stats?** For questions, the model can only pick a question type; code
+computes the answer from stored balls and refuses anything else. Commentary that contains an unsupported
+number, event or player name is replaced by a template. This filter reduces invention but cannot catch every
+descriptive phrase.
+
+**What breaks first at 100,000 fans?** By estimate, chat fan-out (messages × fans), then reconnect and
+leaderboard stampedes, then per-process socket limits. Next steps: batched and sharded chat, cached snapshots,
+and many processes behind a load balancer.
+
+## Known limits
+
+- Fans can predict any over that has not started; the app offers the next one.
+- The leaderboard is cached for up to one second and adds up points across games.
+- Push alerts and voice have not been tested on a real device. Voice depends on browser speech recognition.
+
+Fonts: Barlow, under the SIL Open Font License.

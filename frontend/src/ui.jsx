@@ -1,3 +1,5 @@
+import brandLogo from './assets/Krikbuzz Live Sports Logo.png';
+
 // Shared pieces: icons, flags and artwork. All drawn here, so there are no third-party images to license.
 const PATHS = {
   home: 'M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -107,7 +109,7 @@ export function TopBar({ title, back = true, children }) {
   return (
     <header className="topbar">
       {back && <button type="button" className="icon" aria-label="Back" onClick={() => (history.length > 1 ? history.back() : (location.hash = '#/home'))}><Icon name="back" /></button>}
-      <h1>{title}</h1>
+      <h1 className="brand-title"><img className="brand-logo" src={brandLogo} alt={typeof title === 'string' ? title : 'Krikbuzz Live'} /></h1>
       <div className="actions">{children}</div>
     </header>
   );
