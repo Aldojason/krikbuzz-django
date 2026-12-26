@@ -114,21 +114,7 @@ Load test results on one development machine (not over the internet):
 | 50, two instances | 13 ms | 0 |
 | 500, one instance | 40 ms | 0 |
 | 2,000, one instance | 212 ms | 0 |
-
-## Walkthrough answers
-
-**How does a reconnecting fan get missed balls?** The client sends the last `seq` it applied. The server starts
-buffering live messages, reads everything after that `seq` from the database, sends it in order, then releases
-the buffer, skipping duplicates.
-
-**How is the AI stopped from inventing stats?** For questions, the model can only pick a question type; code
-computes the answer from stored balls and refuses anything else. Commentary that contains an unsupported
-number, event or player name is replaced by a template. This filter reduces invention but cannot catch every
-descriptive phrase.
-
-**What breaks first at 100,000 fans?** By estimate, chat fan-out (messages × fans), then reconnect and
-leaderboard stampedes, then per-process socket limits. Next steps: batched and sharded chat, cached snapshots,
-and many processes behind a load balancer.
+| 50, live on Render | about 200 ms | 0 |
 
 ## Known limits
 
