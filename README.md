@@ -44,12 +44,24 @@ More detail is in [ARCHITECTURE.md](ARCHITECTURE.md).
 | M7 | Quality | Responsive UI, loading, empty and error states, labelled controls, screen-reader announcements |
 | G1 | Two instances | Redis pub/sub; checked with two server processes sharing Postgres and Redis |
 | G2 | Innings summary | Short summary with 3 highlights when an innings ends |
-| Bonus | Extras | Wicket push alerts, offline scorecard, voice "Ask the match" |
+| Bonus | Extras | Wicket push alerts, offline scorecard, voice "Ask the match", optional match voice alerts |
 
 The ball simulator bowls every 2 seconds (never slower than 2.8), 20 overs a side.
 
 Commentary comes from the AI while someone is watching and the provider's quota allows. Otherwise a built-in
 template line is used, so no ball is left without commentary.
+
+## Voice features
+
+- **Match voice alerts:** Open a match and use the microphone button in the match header to turn voice alerts on or off.
+  When enabled, the browser announces fours, sixes and wickets as live deliveries arrive. The preference is stored locally
+  in the browser.
+- **Ask by voice:** In “Ask the match”, supported browsers can use speech recognition for questions and speech synthesis
+  for answers.
+
+Voice features depend on browser support and available voices. Chromium-based browsers generally provide the best
+experience, while support and permission prompts vary by browser and device. The match alert toggle is optional and
+can be disabled at any time.
 
 ## Run locally
 
@@ -120,6 +132,7 @@ Load test results on one development machine (not over the internet):
 
 - Fans can predict any over that has not started; the app offers the next one.
 - The leaderboard is cached for up to one second and adds up points across games.
-- Push alerts and voice have not been tested on a real device. Voice depends on browser speech recognition.
+- Push alerts and voice features have not been tested on every real device/browser combination. Speech recognition,
+  speech synthesis and available voices depend on browser and operating-system support.
 
 Fonts: Barlow, under the SIL Open Font License.

@@ -106,6 +106,14 @@ export default function MatchCentre({ tab, shared, error, chatProps, version }) 
     <>
       <TopBar title={matchId === 'demo' ? 'Krikbuzz Live' : 'Practice match'}>
         {matchId === 'demo' && <span className="live">LIVE</span>}
+        <button
+          type="button"
+          className={`icon voice-toggle${shared.voiceEnabled ? ' active' : ''}`}
+          aria-label={shared.voiceEnabled ? 'Turn voice alerts off' : 'Turn voice alerts on'}
+          aria-pressed={shared.voiceEnabled}
+          title={shared.voiceEnabled ? 'Voice alerts on' : 'Voice alerts off'}
+          onClick={shared.toggleVoice}
+        ><Icon name="mic" /></button>
         {tab !== 'chat' && <button type="button" className="icon pip-toggle" aria-label={pipOpen ? 'Close floating chat' : 'Open floating chat'} aria-pressed={pipOpen} onClick={() => { setPipOpen((open) => !open); setPipMinimized(false); }}><Icon name="chat" /></button>}
         <button type="button" className="icon" aria-label="Share match" onClick={share}><Icon name="share" /></button>
         {document.fullscreenEnabled && <button type="button" className="icon" aria-label="Full screen" onClick={full}><Icon name="full" /></button>}

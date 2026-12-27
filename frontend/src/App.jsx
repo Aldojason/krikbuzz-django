@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, store } from './api.js';
 import { useMatch } from './useMatch.js';
 import { Icon, TopBar } from './ui.jsx';
@@ -18,11 +18,14 @@ export default function App() {
   const [[page, sub], setRoute] = useState(route);
   const [matchId, setMatchId] = useState(() => new URLSearchParams(location.search).get('match') || 'demo');
   const [session, setSession] = useState(() => store.get('kb-session'));
+  const [voiceEnabled, setVoiceEnabled] = useState(() => store.get('kb-voice-alerts') === true);
   const [matches, setMatches] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [notice, setNotice] = useState('');
   const { model, conn, chat, addChat, boardVersion, announce, error, viewers } = useMatch(matchId);
+  const lastVoiceAnnouncement = useRef('');
   const screen = page || 'home';
+  const voiceSupported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
   useEffect(() => {
     const change = () => { setRoute(route()); setNotice(''); window.scrollTo(0, 0); };
@@ -30,6 +33,13 @@ export default function App() {
     return () => removeEventListener('hashchange', change);
   }, []);
   useEffect(() => { if (screen === 'home') api('/matches').then((r) => setMatches(r.matches)).catch(() => {}); }, [screen]);
+  useEffect(() => {
+    if (!announce || announce === lastVoiceAnnouncement.current) return;
+    lastVoiceAnnouncement.current = announce;
+    if (!voiceEnabled || !/^(?:Four|Six|Wicket)/.test(announce) || !voiceSupported) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(announce));
+  }, [announce, voiceEnabled, voiceSupported]);
 
   const login = (next) => { setSession(next); store.set('kb-session', next); setAnswers([]); };
   const needLogin = () => { location.hash = '#/login'; };
@@ -44,6 +54,18 @@ export default function App() {
   };
   const openMatch = (id) => { setMatchId(id); setAnswers([]); location.hash = '#/match/score'; };
 
+  const toggleVoice = () => {
+    if (!voiceSupported) {
+      setNotice('Voice alerts are not supported by this browser.');
+      return;
+    }
+    const enabled = !voiceEnabled;
+    setVoiceEnabled(enabled);
+    store.set('kb-voice-alerts', enabled);
+    speechSynthesis.cancel();
+    if (enabled) speechSynthesis.speak(new SpeechSynthesisUtterance('Voice alerts on'));
+  };
+
   const alerts = async () => {
     if (!session) return needLogin();
     try {
@@ -57,7 +79,7 @@ export default function App() {
     } catch (e) { setNotice(e.message); }
   };
 
-  const shared = { matchId, model, session, call, needLogin };
+  const shared = { matchId, model, session, call, needLogin, voiceEnabled, toggleVoice };
   const chatProps = { ...shared, messages: chat, addChat };
 
   let view;
